@@ -1,0 +1,3 @@
+# Le programme se fabrique avec build.cmd
+*.exe
+*.pdb

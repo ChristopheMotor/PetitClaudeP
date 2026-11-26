@@ -1,0 +1,33 @@
+# À chaque envoi : on compile le petit Claude avec le même compilateur que sur le PC Windows (Windows).
+# Les branches claude/… (les améliorations du soir) sont fusionnées dans main seulement si elles compilent.
+name: Compilation
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compile:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler PetitClaude.exe
+        shell: cmd
+        run: |
+          set WPF=C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF
+          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /codepage:65001 /optimize /out:PetitClaude.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:System.Data.dll /r:Microsoft.VisualBasic.dll /r:Microsoft.CSharp.dll "/r:%WPF%\UIAutomationClient.dll" "/r:%WPF%\UIAutomationTypes.dll" "/r:%WPF%\WindowsBase.dll" *.cs
+  publier:
+    needs: compile
+    if: startsWith(github.ref, 'refs/heads/claude/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fusionner dans main
+        run: |
+          git config user.name "petit-claude-bot"
+          git config user.email "petit-claude-bot@users.noreply.github.com"
+          git checkout main
+          git merge --no-edit "origin/${GITHUB_REF_NAME}"
+          git push origin main

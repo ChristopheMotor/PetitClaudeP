@@ -1,0 +1,3 @@
+# Fins de ligne cohérentes entre Windows et le cloud
+* text=auto
+*.cmd text eol=crlf

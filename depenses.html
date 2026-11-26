@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes dépenses</title>
+<style>
+/* Une colonne principale (reste à dépenser, ajout, catégories, liste) et une colonne d'historique */
+:root {
+  --bg: #f3f2f0;
+  --card: #ffffff;
+  --soft: #f0eeeb;
+  --line: #e6e3df;
+  --ink: #1d1c1a;
+  --muted: #77726c;
+  --accent: #d97757;
+  --accent-soft: #fbe9e2;
+  --good: #2f9467;
+  --warn: #d18a1d;
+  --bad: #d4483f;
+  --shadow: 0 1px 2px rgba(30, 20, 10, .05), 0 8px 24px rgba(30, 20, 10, .06);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141312; --card: #1e1d1b; --soft: #282624; --line: #33302d; --ink: #f1eeea; --muted: #a39d96;
+    --accent: #e3876a; --accent-soft: #3a2620; --good: #4fbf8a; --warn: #e6a640; --bad: #ef6a60;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.app { max-width: 1160px; margin: 0 auto; padding: 22px 28px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; }
+@media (max-width: 920px) { .app { grid-template-columns: 1fr; padding: 16px; } }
+.col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.card { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 20px 22px; }
+
+/* En-tête */
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+.top canvas { width: 55px; height: 40px; image-rendering: pixelated; }
+.top h1 { font: 650 22px/1.1 var(--display); margin: 0; letter-spacing: -.01em; }
+.top .sp { flex: 1; }
+.month { display: flex; align-items: center; gap: 4px; background: var(--card); border-radius: 999px; box-shadow: var(--shadow); padding: 4px; }
+.month button { border: 0; background: none; width: 34px; height: 34px; border-radius: 50%; font-size: 18px; color: var(--muted); }
+.month button:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
+.month button:disabled { opacity: .3; cursor: default; }
+.month span { min-width: 140px; text-align: center; font-weight: 600; }
+.iconbtn { border: 0; background: var(--card); box-shadow: var(--shadow); width: 42px; height: 42px; border-radius: 50%; font-size: 18px; }
+.iconbtn:hover { color: var(--accent); }
+.today-link { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 4px 8px; }
+
+/* Le reste */
+.hero { display: grid; gap: 14px; position: relative; overflow: hidden; }
+.hero .label { color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pill { font-size: 12.5px; font-weight: 650; padding: 3px 10px; border-radius: 999px; background: var(--soft); }
+.pill.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.pill.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.big { font: 700 clamp(44px, 6vw, 64px)/1 var(--display); letter-spacing: -.03em; }
+.big.bad { color: var(--bad); }
+.sentence { color: var(--muted); margin-top: -4px; }
+.stack { height: 14px; border-radius: 999px; background: var(--soft); display: flex; overflow: hidden; position: relative; }
+.stack i { display: block; height: 100%; transition: width .4s ease; }
+.stack i + i { box-shadow: -2px 0 0 var(--card); }
+.stack i.upc { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 3px, transparent 3px 7px); }
+.pace { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); opacity: .55; border-radius: 2px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { background: var(--soft); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.stat small { display: block; color: var(--muted); font-size: 12.5px; }
+.stat b { font: 650 18px/1.3 var(--display); }
+.stat input { width: 100%; border: 0; background: transparent; font: 650 18px/1.3 var(--display); padding: 0; }
+.stat input::placeholder { color: var(--accent); font-weight: 600; font-size: 15px; }
+.stat:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+
+/* Ajout rapide */
+.add { display: grid; gap: 12px; }
+.addrow { display: flex; gap: 8px; align-items: center; background: var(--soft); border-radius: 14px; padding: 6px 6px 6px 16px; }
+.addrow:focus-within { box-shadow: 0 0 0 2px var(--accent); background: var(--card); }
+#q { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 18px; padding: 8px 0; outline: none; }
+#q::placeholder { color: var(--muted); }
+.datebtn { border: 0; background: var(--card); border-radius: 10px; padding: 8px 12px; color: var(--muted); white-space: nowrap; position: relative; }
+.datebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.primary { border: 0; background: var(--accent); color: #fff; font-weight: 650; border-radius: 10px; padding: 9px 18px; }
+.primary:hover { filter: brightness(1.05); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 12px 5px 9px; display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.preview { font-size: 13.5px; color: var(--muted); min-height: 20px; }
+.preview b { color: var(--ink); }
+.shake { animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* Catégories */
+.sectionhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+h2 { font: 650 17px/1.2 var(--display); margin: 0; }
+.hint { color: var(--muted); font-size: 13px; }
+.cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.cat { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 8px; text-align: left; background: var(--card); transition: border-color .15s, transform .15s; }
+.cat:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); }
+.cat.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
+.cat.zero { opacity: .55; }
+.cat .h { display: flex; align-items: center; gap: 8px; }
+.emo { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; background: color-mix(in srgb, var(--c) 18%, transparent); flex: none; }
+.cat .name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat .amt { font: 650 17px/1 var(--display); }
+.cat .bar { height: 6px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.cat .bar i { display: block; height: 100%; background: var(--c); border-radius: 999px; }
+.cat .bar i.over { background: var(--bad); }
+.cat .lim { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.cat .lim input { width: 52px; border: 0; border-bottom: 1px dashed var(--line); background: transparent; font-size: 12.5px; padding: 1px 0; color: var(--ink); }
+.cat .lim input:focus { outline: none; border-bottom-color: var(--accent); }
+.cat .lim.over { color: var(--bad); font-weight: 600; }
+
+/* Liste */
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.search { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 10px; width: 180px; }
+.filter { background: var(--accent-soft); color: var(--accent); border: 0; border-radius: 999px; padding: 4px 10px; font-weight: 600; font-size: 13px; }
+.day { margin-top: 14px; }
+.day:first-child { margin-top: 0; }
+.dayhead { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; font-weight: 600; padding: 0 6px 6px; text-transform: capitalize; }
+.row { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 12px; cursor: pointer; }
+.row:hover { background: var(--soft); }
+.row .txt { flex: 1; min-width: 0; }
+.row .t1 { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .t2 { color: var(--muted); font-size: 13px; }
+.row .m { font: 650 16px/1 var(--display); white-space: nowrap; }
+.row.fresh { animation: fresh 1.6s ease; }
+@keyframes fresh { 0% { background: var(--accent-soft); } 100% { background: transparent; } }
+.edit { background: var(--soft); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: 110px 1fr 150px 150px; gap: 8px; margin: 4px 0; }
+.edit input, .edit select { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 7px 9px; min-width: 0; }
+.edit .acts { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+.ghost { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 7px 14px; }
+.danger { border: 0; background: none; color: var(--bad); margin-right: auto; padding: 7px 4px; font-weight: 600; }
+@media (max-width: 640px) { .edit { grid-template-columns: 1fr 1fr; } }
+.empty { text-align: center; color: var(--muted); padding: 26px 10px; }
+.empty b { color: var(--ink); display: block; font-size: 16px; margin-bottom: 4px; }
+
+/* Historique */
+.hist { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; align-items: end; height: 150px; position: relative; margin-top: 8px; }
+.hist button { border: 0; background: none; padding: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.hist i { width: 100%; border-radius: 6px 6px 3px 3px; background: color-mix(in srgb, var(--accent) 35%, var(--soft)); min-height: 3px; transition: height .4s; }
+.hist button.over i { background: color-mix(in srgb, var(--bad) 45%, var(--soft)); }
+.hist button.sel i { background: var(--accent); }
+.hist button.sel.over i { background: var(--bad); }
+.hist button.sel { color: var(--ink); font-weight: 650; }
+.budgetline { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--muted); opacity: .45; pointer-events: none; }
+.kv { display: grid; gap: 10px; margin-top: 16px; }
+.kv div { display: flex; justify-content: space-between; gap: 10px; }
+.kv span { color: var(--muted); }
+.kv b { text-align: right; }
+.good-t { color: var(--good); } .bad-t { color: var(--bad); }
+
+/* Charges fixes */
+.fix { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 12px; cursor: pointer; }
+.fix:hover { background: var(--soft); }
+.fix .txt { flex: 1; min-width: 0; }
+.fix .t1 { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fix .t2 { color: var(--muted); font-size: 12.5px; }
+.fix .m { font-weight: 650; white-space: nowrap; }
+.fix .done { color: var(--good); }
+.fixform { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--soft); border-radius: 14px; padding: 12px; margin-top: 6px; }
+.fixform input, .fixform select { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 7px 9px; min-width: 0; }
+.fixform input[name=name], .fixform select { grid-column: 1 / -1; }
+.fixform .dayin { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13.5px; }
+.fixform .dayin input { width: 56px; }
+.fixform .acts { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+.addfix { width: 100%; margin-top: 8px; }
+.tag { font-size: 11.5px; font-weight: 650; color: var(--accent); }
+
+/* Réglages */
+dialog { border: 0; border-radius: 20px; padding: 0; width: min(560px, 94vw); background: var(--card); color: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(20, 15, 10, .35); backdrop-filter: blur(3px); }
+.dlg { padding: 22px 24px; display: grid; gap: 16px; max-height: 86vh; overflow: auto; }
+.dlg header { display: flex; justify-content: space-between; align-items: center; }
+.field { display: grid; gap: 6px; }
+.field label { font-weight: 600; }
+.field input { border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 9px 12px; font-size: 17px; }
+.catedit { display: grid; grid-template-columns: 46px 1fr 40px 96px 32px; gap: 6px; align-items: center; }
+.catedit input { border: 1px solid var(--line); background: var(--soft); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.catedit input[type=color] { padding: 2px; height: 34px; }
+.catedit .em { text-align: center; font-size: 17px; }
+.x { border: 0; background: none; color: var(--muted); font-size: 16px; }
+.x:hover { color: var(--bad); }
+.x.confirm { color: var(--bad); font-size: 12px; font-weight: 700; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 30px); opacity: 0; background: var(--ink); color: var(--card); border-radius: 12px; padding: 10px 14px 10px 16px; display: flex; gap: 14px; align-items: center; transition: .25s; pointer-events: none; z-index: 10; }
+.toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.toast button { border: 0; background: none; color: var(--accent); font-weight: 700; }
+.offline { grid-column: 1 / -1; background: var(--bad); color: #fff; border-radius: 14px; padding: 12px 16px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <canvas id="mascot" width="11" height="8" aria-hidden="true"></canvas>
+    <h1>Mes dépenses</h1>
+    <div class="sp"></div>
+    <button class="today-link" id="backToday" hidden>Revenir à ce mois-ci</button>
+    <div class="month">
+      <button id="prev" aria-label="Mois précédent">‹</button>
+      <span id="monthLabel" class="num"></span>
+      <button id="next" aria-label="Mois suivant">›</button>
+    </div>
+    <a class="iconbtn" id="toFiles" title="Mes fichiers" aria-label="Mes fichiers" style="display:grid;place-items:center;text-decoration:none">📁</a>
+    <button class="iconbtn" id="openSettings" aria-label="Budget et catégories" title="Budget et catégories">⚙</button>
+  </div>
+  <div class="offline" id="offline" hidden>Le petit Claude est fermé : relance-le, puis rouvre cette fenêtre pour enregistrer tes dépenses.</div>
+
+  <div class="col">
+    <section class="card hero" id="hero"></section>
+
+    <section class="card add" id="addCard">
+      <form id="addForm" autocomplete="off">
+        <div class="addrow">
+          <input id="q" placeholder="Ex : 42,90 courses Leclerc" aria-label="Nouvelle dépense : montant, catégorie, note">
+          <label class="datebtn" id="dateBtn"><span id="dateLabel">Aujourd'hui</span><input type="date" id="dateIn" aria-label="Date de la dépense"></label>
+          <button class="primary" type="submit">Ajouter</button>
+        </div>
+      </form>
+      <div class="chips" id="chips"></div>
+      <div class="preview" id="preview">Tape un montant, je devine la catégorie. Tu peux aussi la choisir juste au-dessus.</div>
+    </section>
+
+    <section class="card">
+      <div class="sectionhead"><h2>Par catégorie</h2><span class="hint">Clique pour filtrer · budget optionnel</span></div>
+      <div class="cats" id="cats"></div>
+    </section>
+
+    <section class="card">
+      <div class="sectionhead">
+        <h2 id="listTitle">Dépenses</h2>
+        <div class="tools"><button class="filter" id="filterBtn" hidden></button><input class="search" id="search" placeholder="Rechercher…" aria-label="Rechercher une dépense"></div>
+      </div>
+      <div id="list"></div>
+    </section>
+  </div>
+
+  <div class="col side">
+    <section class="card">
+      <div class="sectionhead"><h2>12 derniers mois</h2><span class="hint" id="histHint"></span></div>
+      <div class="hist" id="hist"></div>
+      <div class="kv" id="kv"></div>
+    </section>
+
+    <section class="card">
+      <div class="sectionhead"><h2>Charges fixes</h2><span class="hint num" id="fixedSum"></span></div>
+      <div id="fixedList"></div>
+      <form class="fixform" id="fixForm" hidden autocomplete="off">
+        <input name="name" placeholder="Nom (ex. Netflix, loyer)" aria-label="Nom de la charge" required>
+        <input name="amount" class="num" placeholder="Montant €" aria-label="Montant par mois" required>
+        <label class="dayin">le <input name="day" type="number" min="1" max="31" value="1" aria-label="Jour du prélèvement"> du mois</label>
+        <select name="cat" aria-label="Catégorie"></select>
+        <div class="acts"><button type="button" class="ghost" id="fixCancel">Annuler</button><button class="primary">Enregistrer</button></div>
+      </form>
+      <button class="ghost addfix" id="fixAdd">+ Ajouter une charge fixe</button>
+      <p class="hint" style="margin:10px 0 0">Abonnements, loyer, forfait… Ajoutés tout seuls chaque mois à leur date, et déjà retirés de ce qu'il te reste.</p>
+    </section>
+  </div>
+</div>
+
+<dialog id="settings">
+  <div class="dlg">
+    <header><h2>Budget et catégories</h2><button class="x" id="closeSettings" aria-label="Fermer">✕</button></header>
+    <div class="field">
+      <label for="sBudget">Budget de base par mois</label>
+      <input id="sBudget" type="number" min="0" step="10" placeholder="ex. 1200" class="num">
+      <span class="hint">Ce que tu t'autorises à dépenser chaque mois. Le petit Claude te prévient à 80 % puis quand tu le dépasses.</span>
+    </div>
+    <div class="field">
+      <label>Catégories</label>
+      <span class="hint">Emoji, nom, couleur et budget par mois (vide = pas de limite).</span>
+      <div id="catEditor" style="display:grid;gap:6px"></div>
+      <div><button class="ghost" id="addCat">+ Nouvelle catégorie</button></div>
+    </div>
+    <div class="field">
+      <label>Exporter</label>
+      <div><button class="ghost" id="export">Télécharger pour Excel (.csv)</button></div>
+      <span class="hint">Tes dépenses restent sur ton PC, dans le dossier PetitClaude de ton profil Windows.</span>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastUndo" hidden>Annuler</button></div>
+
+<script>
+(() => {
+const K = new URLSearchParams(location.search).get('k') || '';
+const $ = id => document.getElementById(id);
+$('toFiles').href = '/fichiers?k=' + encodeURIComponent(K);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const eur0 = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const money = v => eur.format(v);
+const money0 = v => eur0.format(Math.round(v));
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const esc = s => (s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const monthName = (y, m) => new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+const monthShort = m => new Date(2000, m - 1, 1).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+const DEFAULT_CATS = [
+  ['courses', 'Courses', '🛒', '#d97757'], ['essence', 'Essence', '⛽', '#e0a03c'], ['resto', 'Resto', '🍕', '#d0587e'],
+  ['maison', 'Maison', '🏠', '#5b8bd0'], ['sante', 'Santé', '💊', '#3fa37a'], ['abonnements', 'Abonnements', '📺', '#8b6fd1'],
+  ['loisirs', 'Loisirs', '🎉', '#3ab0c9'], ['shopping', 'Shopping', '🛍️', '#c96bb8'], ['autre', 'Autre', '📦', '#8a8f98']
+].map(([id, name, emoji, color]) => ({ id, name, emoji, color }));
+// Mots qui font deviner la catégorie
+const ALIASES = {
+  courses: ['leclerc', 'carrefour', 'lidl', 'auchan', 'intermarche', 'super u', 'hyper u', 'aldi', 'monoprix', 'franprix', 'casino', 'supermarche', 'marche', 'boulangerie', 'pain', 'boucherie', 'epicerie', 'picard', 'netto', 'grand frais'],
+  essence: ['plein', 'carburant', 'gasoil', 'gazole', 'diesel', 'sp95', 'sp98', 'e10', 'station', 'total', 'esso', 'shell', 'bp', 'peage', 'parking'],
+  resto: ['restaurant', 'mcdo', 'mcdonald', 'burger', 'kebab', 'pizza', 'sushi', 'tacos', 'kfc', 'cafe', 'bar', 'brasserie', 'uber eats', 'deliveroo', 'boulangerie midi'],
+  maison: ['loyer', 'edf', 'engie', 'electricite', 'gaz', 'eau', 'ikea', 'leroy', 'castorama', 'brico', 'assurance', 'menage', 'action'],
+  sante: ['pharmacie', 'medecin', 'docteur', 'dentiste', 'mutuelle', 'opticien', 'kine', 'medicament'],
+  abonnements: ['netflix', 'spotify', 'disney', 'deezer', 'prime', 'canal', 'forfait', 'box', 'free', 'orange', 'sfr', 'bouygues', 'sosh', 'icloud', 'youtube', 'abonnement', 'salle de sport', 'basic fit'],
+  loisirs: ['cinema', 'cine', 'concert', 'jeu', 'jeux', 'steam', 'playstation', 'xbox', 'sport', 'bowling', 'livre', 'sortie', 'vacances', 'voyage'],
+  shopping: ['zara', 'h&m', 'vetement', 'vetements', 'chaussures', 'amazon', 'fnac', 'darty', 'decathlon', 'shein', 'vinted', 'cadeau', 'sephora']
+};
+
+let D = { expenses: [], budget: { total: 0, cats: {} }, categories: DEFAULT_CATS.slice(), recurring: [] };
+const now = new Date();
+let view = { y: now.getFullYear(), m: now.getMonth() + 1 };
+let filterCat = null, editing = null, manualCat = null, addDate = ymd(now), lastAdded = null, query = '';
+
+// ---------- Données ----------
+async function load() {
+  try {
+    const r = await fetch('/api/data', { headers: { 'X-Petit-Claude': K } });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    D = fromServer(d);
+    $('offline').hidden = true;
+  } catch { $('offline').hidden = false; }
+  render();
+  if (location.hash === '#ajouter') $('q').focus();
+  if (location.hash === '#mois-precedent') { const p = new Date(now.getFullYear(), now.getMonth() - 1, 1); view = { y: p.getFullYear(), m: p.getMonth() + 1 }; render(); }
+}
+function fromServer(d) {
+  return {
+    expenses: (d.expenses || []).map(e => ({ ...e, amount: Number(e.amount) })),
+    budget: { total: Number((d.budget || {}).total) || 0, cats: (d.budget || {}).cats || {} },
+    categories: d.categories && d.categories.length ? d.categories : DEFAULT_CATS.slice(),
+    recurring: (d.recurring || []).map(r => ({ ...r, amount: Number(r.amount), skip: r.skip || [] })),
+    rev: d.rev || 0
+  };
+}
+let saving = false, again = false;
+async function save() {
+  if (saving) { again = true; return; }
+  saving = true;
+  try {
+    const r = await fetch('/api/data', { method: 'PUT', headers: { 'X-Petit-Claude': K, 'Content-Type': 'application/json' }, body: JSON.stringify(D) });
+    if (r.status === 409) {
+      // Les données ont changé ailleurs (autre fenêtre, prélèvement) : on recharge au lieu d'écraser
+      saving = false; again = false; editing = null;
+      await load();
+      toast('Tes données ont changé ailleurs, je les ai rechargées. Refais ta dernière modification si besoin.');
+      return;
+    }
+    if (!r.ok) throw new Error(await r.text());
+    $('offline').hidden = true;
+    // Le petit Claude a pu ajouter des prélèvements de charges fixes : on les récupère
+    const back = fromServer(await r.json());
+    D.rev = back.rev;
+    const ids = new Set(D.expenses.map(e => e.id));
+    if (!again && (back.expenses.length !== D.expenses.length || back.expenses.some(e => !ids.has(e.id)))) {
+      D.expenses = back.expenses;
+      if (!editing) render();
+    }
+  } catch { $('offline').hidden = false; }
+  saving = false;
+  if (again) { again = false; save(); }
+}
+function commit() { render(); save(); }
+
+const cat = id => D.categories.find(c => c.id === id) || D.categories.find(c => c.id === 'autre') || { id, name: id, emoji: '📦', color: '#8a8f98' };
+const key = (y, m) => `${y}-${pad(m)}`;
+const ofMonth = (y, m) => D.expenses.filter(e => e.date.startsWith(key(y, m)));
+const spent = (y, m, c) => ofMonth(y, m).filter(e => !c || e.cat === c).reduce((s, e) => s + e.amount, 0);
+const catBudget = id => Number(D.budget.cats[id]) || 0;
+const isNow = () => view.y === now.getFullYear() && view.m === now.getMonth() + 1;
+const shift = (y, m, d) => { const t = new Date(y, m - 1 + d, 1); return { y: t.getFullYear(), m: t.getMonth() + 1 }; };
+// Charges fixes actives un mois donné, et celles pas encore prélevées (à venir)
+const fixedOf = (y, m) => D.recurring.filter(r => r.since <= key(y, m) && !r.skip.includes(key(y, m)));
+const fixedTotal = (y, m) => fixedOf(y, m).reduce((s, r) => s + r.amount, 0);
+const upcomingOf = (y, m) => fixedOf(y, m).filter(r => !D.expenses.some(e => e.id === `r-${r.id}-${key(y, m)}`));
+const upcoming = (y, m) => upcomingOf(y, m).reduce((s, r) => s + r.amount, 0);
+
+// ---------- Ajout rapide ----------
+function guess(text) {
+  const t = ' ' + norm(text) + ' ';
+  for (const c of D.categories) if (norm(c.name).length > 2 && t.includes(' ' + norm(c.name))) return c.id;
+  for (const [id, words] of Object.entries(ALIASES))
+    if (D.categories.some(c => c.id === id) && words.some(w => t.includes(' ' + w + ' ') || t.includes(' ' + w + 's '))) return id;
+  // Ce que tu as déjà noté avant : « Leclerc » rangé en Courses le restera
+  const words = norm(text).split(/\s+/).filter(w => w.length > 2);
+  for (let i = D.expenses.length - 1; i >= 0; i--) {
+    const n = norm(D.expenses[i].note).split(/\s+/);
+    if (words.some(w => n.includes(w))) return D.expenses[i].cat;
+  }
+  return null;
+}
+function parse(text) {
+  const m = text.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|e\b|eur(?:os?)?\b)?/i);
+  if (!m) return null;
+  const amount = Math.round(parseFloat(m[1].replace(',', '.')) * 100) / 100;
+  let rest = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
+  const g = guess(rest);
+  if (g) {
+    const n = reEsc(cat(g).name);
+    rest = rest.replace(new RegExp('^' + n + '\\s*', 'i'), '').replace(new RegExp('\\s*' + n + '$', 'i'), '').trim();
+  }
+  rest = rest.replace(/^[\s,;:.\-–]+|[\s,;:.\-–]+$/g, '');
+  return { amount, cat: g, note: rest ? cap(rest) : '' };
+}
+function renderChips() {
+  const p = parse($('q').value);
+  const active = manualCat || (p && p.cat);
+  $('chips').innerHTML = D.categories.map(c =>
+    `<button type="button" class="chip${c.id === active ? ' on' : ''}" data-id="${esc(c.id)}">${esc(c.emoji)} ${esc(c.name)}</button>`).join('');
+  const pv = $('preview');
+  if (!$('q').value.trim()) pv.textContent = 'Tape un montant, je devine la catégorie. Tu peux aussi la choisir juste au-dessus.';
+  else if (!p || p.amount <= 0) pv.textContent = 'Il me faut un montant, par exemple « 12,50 boulangerie ».';
+  else {
+    const c = cat(active || 'autre');
+    pv.innerHTML = `<b>${money(p.amount)}</b> · ${esc(c.emoji)} ${esc(c.name)}${p.note ? ' · ' + esc(p.note) : ''}${active ? '' : ' <span>(choisis une catégorie si besoin)</span>'}`;
+  }
+}
+$('q').addEventListener('input', renderChips);
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  manualCat = manualCat === b.dataset.id ? null : b.dataset.id;
+  renderChips(); $('q').focus();
+});
+$('dateIn').value = addDate;
+$('dateIn').max = ymd(now);
+$('dateIn').addEventListener('change', () => {
+  addDate = $('dateIn').value || ymd(now);
+  const d = parseD(addDate), y = new Date(now); y.setDate(y.getDate() - 1);
+  $('dateLabel').textContent = addDate === ymd(now) ? "Aujourd'hui" : addDate === ymd(y) ? 'Hier' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+});
+$('dateBtn').addEventListener('click', e => { if (e.target === $('dateIn')) return; try { $('dateIn').showPicker(); } catch {} });
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const p = parse($('q').value);
+  if (!p || p.amount <= 0) { const r = document.querySelector('.addrow'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); renderChips(); return; }
+  const c = manualCat || p.cat || (D.categories.some(x => x.id === 'autre') ? 'autre' : D.categories[0].id);
+  const ex = { id: uid(), date: addDate, cat: c, amount: p.amount, note: p.note };
+  D.expenses.push(ex);
+  lastAdded = ex.id;
+  const d = parseD(addDate); view = { y: d.getFullYear(), m: d.getMonth() + 1 };
+  $('q').value = ''; manualCat = null;
+  commit(); renderChips(); jump();
+  toast(`Ajouté : ${money(ex.amount)} · ${cat(c).name}`);
+});
+
+// ---------- Rendu ----------
+function render() {
+  $('monthLabel').textContent = cap(monthName(view.y, view.m));
+  $('next').disabled = isNow();
+  $('backToday').hidden = isNow();
+  renderHero(); renderCats(); renderList(); renderHist(); renderFixed(); renderChips(); drawMascot();
+}
+
+// ---------- Charges fixes ----------
+let fixEditing = null, fixDelete = null;
+function renderFixed() {
+  const list = D.recurring.slice().sort((a, b) => a.day - b.day);
+  const mk = key(now.getFullYear(), now.getMonth() + 1), total = list.reduce((s, r) => s + r.amount, 0);
+  $('fixedSum').textContent = list.length ? `${money(total)} / mois` : '';
+  const B = D.budget.total;
+  $('fixedList').innerHTML = list.length ? list.map(r => {
+    const c = cat(r.cat), paid = D.expenses.some(e => e.id === `r-${r.id}-${mk}`);
+    const state = r.skip.includes(mk) ? 'retiré ce mois-ci' : paid ? '<span class="done">prélevé ce mois-ci</span>' : 'à venir';
+    return `<div class="fix" data-id="${esc(r.id)}" tabindex="0" title="Cliquer pour modifier">
+      <span class="emo" style="--c:${esc(c.color)}">${esc(c.emoji)}</span>
+      <div class="txt"><div class="t1">${esc(r.name)}</div><div class="t2">le ${r.day} du mois · ${state}</div></div>
+      <span class="m num">${money(r.amount)}</span>
+    </div>`;
+  }).join('') + (B > 0 ? `<div class="kv" style="margin-top:10px"><div><span>Budget après charges fixes</span><b class="num ${B - total < 0 ? 'bad-t' : ''}">${money(B - total)}</b></div></div>` : '')
+    : '<div class="empty" style="padding:12px">Aucune charge fixe pour l\'instant.</div>';
+}
+function openFixForm(r) {
+  const f = $('fixForm');
+  fixEditing = r ? r.id : null; fixDelete = null;
+  f.cat.innerHTML = D.categories.map(c => `<option value="${esc(c.id)}">${esc(c.emoji)} ${esc(c.name)}</option>`).join('');
+  f.name.value = r ? r.name : '';
+  f.amount.value = r ? String(r.amount).replace('.', ',') : '';
+  f.day.value = r ? r.day : now.getDate();
+  f.cat.value = r ? r.cat : (D.categories.some(c => c.id === 'abonnements') ? 'abonnements' : D.categories[0].id);
+  // Bouton supprimer uniquement en modification
+  const acts = f.querySelector('.acts'), old = acts.querySelector('.danger');
+  if (old) old.remove();
+  if (r) acts.insertAdjacentHTML('afterbegin', '<button type="button" class="danger" id="fixDel">Supprimer</button>');
+  f.hidden = false; $('fixAdd').hidden = true;
+  f.name.focus();
+}
+function closeFixForm() { $('fixForm').hidden = true; $('fixAdd').hidden = false; fixEditing = null; fixDelete = null; }
+$('fixAdd').onclick = () => openFixForm(null);
+$('fixCancel').onclick = closeFixForm;
+$('fixedList').addEventListener('click', e => { const el = e.target.closest('.fix'); if (el) openFixForm(D.recurring.find(r => r.id === el.dataset.id)); });
+$('fixedList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('fix')) e.target.click(); });
+$('fixForm').addEventListener('click', e => {
+  if (e.target.id !== 'fixDel') return;
+  if (fixDelete !== fixEditing) { fixDelete = fixEditing; e.target.textContent = 'Sûr ? Clique encore'; return; }
+  const r = D.recurring.find(x => x.id === fixEditing);
+  D.recurring = D.recurring.filter(x => x.id !== fixEditing);
+  closeFixForm(); commit();
+  toast(`Charge fixe supprimée : ${r.name}. Les mois déjà passés restent comptés.`);
+});
+$('fixForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  const amount = Math.round(parseFloat(f.amount.value.replace(/[\s€]/g, '').replace(',', '.')) * 100) / 100;
+  const day = Math.min(31, Math.max(1, parseInt(f.day.value, 10) || 1));
+  const name = f.name.value.trim();
+  if (!name) { f.name.focus(); return; }
+  if (!(amount > 0)) { f.amount.focus(); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); return; }
+  const r = D.recurring.find(x => x.id === fixEditing);
+  if (r) Object.assign(r, { name, amount, day, cat: f.cat.value });
+  else D.recurring.push({ id: uid(), name, amount, day, cat: f.cat.value, since: key(now.getFullYear(), now.getMonth() + 1), skip: [] });
+  closeFixForm(); commit();
+  toast(r ? 'Charge fixe modifiée' : `Charge fixe ajoutée : ${name}, ${money(amount)} par mois`);
+});
+
+let mood = 'ok';
+function renderHero() {
+  const total = spent(view.y, view.m), B = D.budget.total, h = $('hero');
+  const days = new Date(view.y, view.m, 0).getDate(), day = now.getDate();
+  const prev = shift(view.y, view.m, -1), prevTotal = spent(prev.y, prev.m);
+  let label, big, bigClass = '', sentence, pill = '';
+  const upc = isNow() ? upcoming(view.y, view.m) : 0, fixed = fixedTotal(view.y, view.m);
+  mood = 'ok';
+  if (B > 0) {
+    // Les charges fixes pas encore prélevées sont déjà retirées de ce qu'il reste
+    const left = B - total - upc;
+    if (isNow()) {
+      const daysLeft = days - day + 1, expected = fixed + Math.max(0, B - fixed) * day / days;
+      const upcNote = upc > 0 ? ` Tes charges fixes à venir (${money(upc)}) sont déjà déduites.` : '';
+      if (left < 0) { label = 'Budget dépassé de'; big = money(-left); bigClass = 'bad'; sentence = 'Tu as dépensé plus que prévu ce mois-ci.' + upcNote; mood = 'bad'; }
+      else { label = 'Il te reste'; big = money(left); sentence = `Soit environ ${money0(left / daysLeft)} par jour jusqu'au ${days} ${new Date(view.y, view.m - 1).toLocaleDateString('fr-FR', { month: 'long' })}.` + upcNote; }
+      if (left >= 0) {
+        if (total + upc <= expected) { pill = '<span class="pill good">Dans les clous</span>'; mood = 'happy'; }
+        else if (total + upc <= expected * 1.15) { pill = '<span class="pill warn">Un peu rapide</span>'; mood = 'ok'; }
+        else { pill = '<span class="pill bad">Tu dépenses vite</span>'; mood = 'bad'; }
+      }
+    } else {
+      if (left >= 0) { label = 'Tu as économisé'; big = money(left); sentence = `Sur un budget de ${money0(B)}, tu as dépensé ${money(total)}.`; mood = 'happy'; pill = '<span class="pill good">Budget tenu</span>'; }
+      else { label = 'Budget dépassé de'; big = money(-left); bigClass = 'bad'; sentence = `Tu as dépensé ${money(total)} pour un budget de ${money0(B)}.`; mood = 'bad'; pill = '<span class="pill bad">Budget dépassé</span>'; }
+    }
+  } else {
+    label = isNow() ? 'Dépensé ce mois-ci' : 'Dépensé en ' + monthName(view.y, view.m).split(' ')[0];
+    big = money(total);
+    sentence = 'Ajoute un budget de base juste en dessous pour savoir combien il te reste.';
+  }
+  // Barre empilée par catégorie
+  const scale = Math.max(B, total + upc) || 1;
+  const segs = D.categories.map(c => ({ c, v: spent(view.y, view.m, c.id) })).filter(s => s.v > 0).sort((a, b) => b.v - a.v);
+  const pace = B > 0 && isNow() ? `<span class="pace" style="left:${Math.min(100, day / days * 100)}%" title="Où tu devrais en être aujourd'hui"></span>` : '';
+  // Troisième case : projection ce mois-ci, comparaison avant
+  let third;
+  if (isNow() && total > 0 && day >= 3) {
+    // Les dépenses courantes au rythme actuel, plus les charges fixes du mois
+    const variable = ofMonth(view.y, view.m).filter(e => !e.rec).reduce((s, e) => s + e.amount, 0);
+    const proj = variable / day * days + fixed;
+    third = `<div class="stat"><small>À ce rythme, fin du mois</small><b class="num ${B > 0 && proj > B ? 'bad-t' : ''}">${money0(proj)}</b></div>`;
+  } else if (prevTotal > 0 && total > 0) {
+    const pct = Math.round((total - prevTotal) / prevTotal * 100);
+    third = `<div class="stat"><small>Par rapport à ${monthName(prev.y, prev.m).split(' ')[0]}</small><b class="num ${pct > 0 ? 'bad-t' : 'good-t'}">${pct > 0 ? '+' : ''}${pct} %</b></div>`;
+  } else third = `<div class="stat"><small>Nombre de dépenses</small><b class="num">${ofMonth(view.y, view.m).length}</b></div>`;
+
+  h.innerHTML = `
+    <div class="label">${label} ${pill}</div>
+    <div class="big num ${bigClass}">${big}</div>
+    <div class="sentence">${sentence}</div>
+    <div class="stack" title="Répartition par catégorie">${segs.map(s => `<i style="width:${s.v / scale * 100}%;background:${esc(s.c.color)}" title="${esc(s.c.name)} : ${money(s.v)}"></i>`).join('')}${upc > 0 ? `<i class="upc" style="width:${upc / scale * 100}%" title="Charges fixes à venir : ${money(upc)}"></i>` : ''}${pace}</div>
+    <div class="stats">
+      <div class="stat"><small>Dépensé</small><b class="num">${money(total)}</b></div>
+      <label class="stat"><small>Budget du mois</small><input id="heroBudget" class="num" type="number" min="0" step="10" placeholder="Définir mon budget" value="${B > 0 ? B : ''}"></label>
+      ${third}
+    </div>`;
+  const hb = $('heroBudget');
+  hb.addEventListener('change', () => { D.budget.total = Math.max(0, Number(hb.value) || 0); commit(); });
+  hb.addEventListener('keydown', e => { if (e.key === 'Enter') hb.blur(); });
+}
+
+function renderCats() {
+  const rows = D.categories.map(c => ({ c, v: spent(view.y, view.m, c.id), b: catBudget(c.id) }))
+    .sort((a, b) => (b.v - a.v) || (b.b - a.b));
+  $('cats').innerHTML = rows.map(({ c, v, b }) => {
+    const pct = b > 0 ? Math.min(100, v / b * 100) : 0, over = b > 0 && v > b;
+    return `<div class="cat${v === 0 ? ' zero' : ''}${filterCat === c.id ? ' on' : ''}" style="--c:${esc(c.color)}" data-id="${esc(c.id)}" role="button" tabindex="0">
+      <div class="h"><span class="emo">${esc(c.emoji)}</span><span class="name">${esc(c.name)}</span></div>
+      <div class="amt num">${money(v)}</div>
+      ${b > 0 ? `<div class="bar"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div>` : ''}
+      <label class="lim${over ? ' over' : ''}">${over ? 'Dépassé · ' : ''}budget <input type="number" min="0" step="10" placeholder="aucun" value="${b > 0 ? b : ''}" data-budget="${esc(c.id)}" aria-label="Budget ${esc(c.name)}"> €</label>
+    </div>`;
+  }).join('');
+}
+$('cats').addEventListener('click', e => {
+  if (e.target.closest('input, label')) return;
+  const el = e.target.closest('.cat'); if (!el) return;
+  filterCat = filterCat === el.dataset.id ? null : el.dataset.id;
+  renderCats(); renderList();
+});
+$('cats').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('cat')) { e.preventDefault(); e.target.click(); } });
+$('cats').addEventListener('change', e => {
+  const id = e.target.dataset.budget; if (!id) return;
+  const v = Math.max(0, Number(e.target.value) || 0);
+  if (v > 0) D.budget.cats[id] = v; else delete D.budget.cats[id];
+  commit();
+});
+
+function dayTitle(s) {
+  const d = parseD(s), y = new Date(now); y.setDate(y.getDate() - 1);
+  if (s === ymd(now)) return "Aujourd'hui";
+  if (s === ymd(y)) return 'Hier';
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function renderList() {
+  const fb = $('filterBtn');
+  fb.hidden = !filterCat;
+  if (filterCat) fb.textContent = `${cat(filterCat).emoji} ${cat(filterCat).name} ✕`;
+  const q = norm(query);
+  const items = ofMonth(view.y, view.m)
+    .filter(e => !filterCat || e.cat === filterCat)
+    .filter(e => !q || norm(e.note + ' ' + cat(e.cat).name + ' ' + e.amount).includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.id > a.id ? 1 : -1));
+  $('listTitle').textContent = `Dépenses · ${items.length}`;
+  if (!items.length) {
+    $('list').innerHTML = D.expenses.length || filterCat || q
+      ? '<div class="empty"><b>Rien ici</b>Aucune dépense ne correspond pour ce mois.</div>'
+      : '<div class="empty"><b>Aucune dépense pour l\'instant</b>Tape ton premier achat en haut, par exemple « 12,50 boulangerie ».</div>';
+    return;
+  }
+  const groups = [];
+  items.forEach(e => { const g = groups[groups.length - 1]; if (g && g.date === e.date) g.items.push(e); else groups.push({ date: e.date, items: [e] }); });
+  const opts = sel => D.categories.map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.emoji)} ${esc(c.name)}</option>`).join('');
+  $('list').innerHTML = groups.map(g => `
+    <div class="day">
+      <div class="dayhead"><span>${dayTitle(g.date)}</span><span class="num">${money(g.items.reduce((s, e) => s + e.amount, 0))}</span></div>
+      ${g.items.map(e => {
+        const c = cat(e.cat);
+        if (editing === e.id) return `<form class="edit" data-id="${esc(e.id)}">
+          <input name="amount" class="num" value="${String(e.amount).replace('.', ',')}" aria-label="Montant">
+          <input name="note" value="${esc(e.note)}" placeholder="Note" aria-label="Note">
+          <select name="cat" aria-label="Catégorie">${opts(e.cat)}</select>
+          <input name="date" type="date" value="${e.date}" max="${ymd(now)}" aria-label="Date">
+          <div class="acts"><button type="button" class="danger" data-del="${esc(e.id)}">Supprimer</button><button type="button" class="ghost" data-cancel>Annuler</button><button class="primary">Enregistrer</button></div>
+        </form>`;
+        return `<div class="row${e.id === lastAdded ? ' fresh' : ''}" data-id="${esc(e.id)}" tabindex="0" title="Cliquer pour modifier">
+          <span class="emo" style="--c:${esc(c.color)}">${esc(c.emoji)}</span>
+          <div class="txt"><div class="t1">${esc(e.note || c.name)}</div><div class="t2">${esc(c.name)}${e.rec ? ' · <span class="tag">charge fixe</span>' : ''}</div></div>
+          <div class="m num">${money(e.amount)}</div>
+        </div>`;
+      }).join('')}
+    </div>`).join('');
+  lastAdded = null;
+  const f = document.querySelector('.edit input[name=amount]');
+  if (f) f.focus();
+}
+$('list').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { removeExpense(del.dataset.del); return; }
+  if (e.target.closest('[data-cancel]')) { editing = null; renderList(); return; }
+  const row = e.target.closest('.row');
+  if (row) { editing = row.dataset.id; renderList(); }
+});
+$('list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('row')) { editing = e.target.dataset.id; renderList(); } if (e.key === 'Escape' && editing) { editing = null; renderList(); } });
+$('list').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, ex = D.expenses.find(x => x.id === f.dataset.id);
+  const a = Math.round(parseFloat(f.amount.value.replace(/\s/g, '').replace(',', '.')) * 100) / 100;
+  if (!ex || !(a > 0)) { f.amount.focus(); f.classList.add('shake'); return; }
+  Object.assign(ex, { amount: a, note: f.note.value.trim(), cat: f.cat.value, date: f.date.value || ex.date });
+  editing = null;
+  commit();
+  toast('Dépense modifiée');
+});
+function removeExpense(id) {
+  const i = D.expenses.findIndex(x => x.id === id); if (i < 0) return;
+  const [gone] = D.expenses.splice(i, 1);
+  // Un prélèvement supprimé ne revient pas ce mois-là
+  const r = gone.rec && D.recurring.find(x => x.id === gone.rec), mk = gone.date.slice(0, 7);
+  if (r && !r.skip.includes(mk)) r.skip.push(mk);
+  editing = null; commit();
+  toast(`Supprimé : ${money(gone.amount)}`, () => {
+    if (r) r.skip = r.skip.filter(x => x !== mk);
+    D.expenses.push(gone); commit();
+  });
+}
+$('filterBtn').onclick = () => { filterCat = null; renderCats(); renderList(); };
+$('search').addEventListener('input', e => { query = e.target.value; renderList(); });
+
+function renderHist() {
+  const B = D.budget.total, months = [];
+  for (let i = 11; i >= 0; i--) { const s = shift(now.getFullYear(), now.getMonth() + 1, -i); months.push({ ...s, v: spent(s.y, s.m) }); }
+  const max = Math.max(B, ...months.map(m => m.v), 1) * 1.08;
+  $('hist').innerHTML = months.map(m => `<button class="${m.y === view.y && m.m === view.m ? 'sel' : ''}${B > 0 && m.v > B ? ' over' : ''}" data-y="${m.y}" data-m="${m.m}" title="${cap(monthName(m.y, m.m))} : ${money(m.v)}">
+      <i style="height:${m.v / max * 118}px"></i><span>${monthShort(m.m)}</span></button>`).join('')
+    + (B > 0 ? `<div class="budgetline" style="bottom:${B / max * 118 + 21}px" title="Ton budget : ${money0(B)}"></div>` : '');
+  $('histHint').textContent = B > 0 ? 'pointillés = budget' : '';
+  const filled = months.filter(m => m.v > 0);
+  const avg = filled.length ? filled.reduce((s, m) => s + m.v, 0) / filled.length : 0;
+  const prev = shift(view.y, view.m, -1), cur = spent(view.y, view.m), before = spent(prev.y, prev.m);
+  const items = ofMonth(view.y, view.m);
+  const biggest = items.slice().sort((a, b) => b.amount - a.amount)[0];
+  const topCat = D.categories.map(c => ({ c, v: spent(view.y, view.m, c.id) })).sort((a, b) => b.v - a.v)[0];
+  const daysCount = isNow() ? now.getDate() : new Date(view.y, view.m, 0).getDate();
+  const saved = months.filter(m => B > 0 && m.v > 0 && !(m.y === now.getFullYear() && m.m === now.getMonth() + 1)).reduce((s, m) => s + (B - m.v), 0);
+  const kv = [];
+  kv.push(['Moyenne par mois', filled.length ? money0(avg) : '—']);
+  if (before > 0 && cur > 0) { const d = cur - before; kv.push([`Écart avec ${monthName(prev.y, prev.m).split(' ')[0]}`, `<span class="${d > 0 ? 'bad-t' : 'good-t'}">${d > 0 ? '+' : '−'}${money(Math.abs(d))}</span>`]); }
+  if (cur > 0) kv.push(['Par jour en moyenne', money(cur / daysCount)]);
+  if (topCat && topCat.v > 0) kv.push(['Plus gros poste', `${esc(topCat.c.emoji)} ${esc(topCat.c.name)}`]);
+  if (biggest) kv.push(['Plus grosse dépense', `${money(biggest.amount)} <span>· ${esc(biggest.note || cat(biggest.cat).name)}</span>`]);
+  if (B > 0 && saved !== 0) kv.push(['Économies sur 12 mois', `<span class="${saved >= 0 ? 'good-t' : 'bad-t'}">${saved >= 0 ? '' : '−'}${money0(Math.abs(saved))}</span>`]);
+  $('kv').innerHTML = kv.map(([k, v]) => `<div><span>${k}</span><b class="num">${v}</b></div>`).join('');
+}
+$('hist').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  view = { y: +b.dataset.y, m: +b.dataset.m }; filterCat = null; editing = null; render();
+});
+$('prev').onclick = () => { view = shift(view.y, view.m, -1); filterCat = null; editing = null; render(); };
+$('next').onclick = () => { if (!isNow()) { view = shift(view.y, view.m, 1); filterCat = null; editing = null; render(); } };
+$('backToday').onclick = () => { view = { y: now.getFullYear(), m: now.getMonth() + 1 }; filterCat = null; render(); };
+
+// ---------- Réglages ----------
+const dlg = $('settings');
+let pendingDelete = null;
+function renderSettings() {
+  $('sBudget').value = D.budget.total > 0 ? D.budget.total : '';
+  $('catEditor').innerHTML = D.categories.map(c => `
+    <div class="catedit" data-id="${esc(c.id)}">
+      <input class="em" value="${esc(c.emoji)}" maxlength="4" data-f="emoji" aria-label="Emoji">
+      <input value="${esc(c.name)}" data-f="name" aria-label="Nom">
+      <input type="color" value="${esc(c.color)}" data-f="color" aria-label="Couleur">
+      <input type="number" min="0" step="10" placeholder="Budget" value="${catBudget(c.id) || ''}" data-f="budget" class="num" aria-label="Budget par mois">
+      ${c.id === 'autre' ? '<span></span>' : `<button class="x${pendingDelete === c.id ? ' confirm' : ''}" data-delcat="${esc(c.id)}" title="Supprimer">${pendingDelete === c.id ? 'Sûr ?' : '✕'}</button>`}
+    </div>`).join('');
+}
+$('openSettings').onclick = () => { pendingDelete = null; renderSettings(); dlg.showModal(); };
+$('closeSettings').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+$('sBudget').addEventListener('change', e => { D.budget.total = Math.max(0, Number(e.target.value) || 0); commit(); });
+$('catEditor').addEventListener('change', e => {
+  const row = e.target.closest('.catedit'), c = D.categories.find(x => x.id === row.dataset.id), f = e.target.dataset.f;
+  if (!c || !f) return;
+  if (f === 'budget') { const v = Math.max(0, Number(e.target.value) || 0); if (v > 0) D.budget.cats[c.id] = v; else delete D.budget.cats[c.id]; }
+  else if (f === 'name') c.name = e.target.value.trim() || c.name;
+  else c[f] = e.target.value || c[f];
+  commit();
+});
+$('catEditor').addEventListener('click', e => {
+  const b = e.target.closest('[data-delcat]'); if (!b) return;
+  const id = b.dataset.delcat;
+  if (pendingDelete !== id) { pendingDelete = id; renderSettings(); return; }
+  // Les dépenses de cette catégorie passent dans « Autre »
+  if (!D.categories.some(c => c.id === 'autre')) D.categories.push(DEFAULT_CATS[DEFAULT_CATS.length - 1]);
+  D.expenses.forEach(x => { if (x.cat === id) x.cat = 'autre'; });
+  D.categories = D.categories.filter(c => c.id !== id);
+  delete D.budget.cats[id];
+  pendingDelete = null; renderSettings(); commit();
+});
+$('addCat').onclick = () => {
+  const palette = ['#e07b39', '#4f9d69', '#5a7bd8', '#c45a9c', '#2fa3a3', '#b8913a'];
+  D.categories.splice(D.categories.length - 1, 0, { id: 'c' + uid(), name: 'Nouvelle', emoji: '✨', color: palette[D.categories.length % palette.length] });
+  renderSettings(); commit();
+  const rows = $('catEditor').querySelectorAll('.catedit');
+  const input = rows[rows.length - 2].querySelector('[data-f=name]'); input.focus(); input.select();
+};
+$('export').onclick = () => {
+  const lines = ['Date;Catégorie;Montant;Note'].concat(D.expenses.slice().sort((a, b) => a.date.localeCompare(b.date))
+    .map(e => [parseD(e.date).toLocaleDateString('fr-FR'), cat(e.cat).name, e.amount.toFixed(2).replace('.', ','), (e.note || '').replace(/[;\r\n]/g, ' ')].join(';')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `depenses-${ymd(now)}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+// ---------- Petits plus ----------
+let toastTimer, undoFn = null;
+function toast(text, undo) {
+  $('toastText').textContent = text; undoFn = undo || null; $('toastUndo').hidden = !undo;
+  $('toast').classList.add('show'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), undo ? 6000 : 2500);
+}
+$('toastUndo').onclick = () => { if (undoFn) undoFn(); undoFn = null; $('toast').classList.remove('show'); };
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, select, textarea') || dlg.open) return;
+  if (e.key === '/' || e.key === 'n') { e.preventDefault(); $('q').focus(); }
+  if (e.key === 'ArrowLeft') $('prev').click();
+  if (e.key === 'ArrowRight') $('next').click();
+});
+
+// Le petit Claude de l'en-tête : content, normal ou inquiet selon le budget
+const mc = $('mascot'), mx = mc.getContext('2d');
+const BODY = ['..XXXXXXX..', '..XEXXXEX..', '..XEXXXEX..', 'XXXXXXXXXXX', '..XXXXXXX..', '..XXXXXXX..'];
+let jumpT = 0, blinkT = 0;
+function drawMascot() {
+  mx.clearRect(0, 0, 11, 8);
+  const closed = blinkT > 0 || mood === 'bad';
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 11; c++) {
+    const ch = BODY[r][c]; if (ch === '.') continue;
+    let eye = ch === 'E' && (mood === 'happy' && !closed ? r === 1 : closed ? r === 2 : true);
+    mx.fillStyle = eye ? '#1a1716' : '#d97757';
+    mx.fillRect(c, r, 1, 1);
+  }
+  mx.fillStyle = '#d97757';
+  [2, 4, 6, 8].forEach(c => mx.fillRect(c, 6, 1, 2));
+  if (mood === 'bad') { mx.fillStyle = '#6aa7d9'; mx.fillRect(9, 1, 1, 1); }
+  mc.style.transform = jumpT > 0 ? `translateY(${-Math.sin(jumpT / 12 * Math.PI) * 10}px)` : '';
+}
+function jump() { jumpT = 12; }
+setInterval(() => {
+  if (jumpT > 0) jumpT--;
+  if (blinkT > 0) blinkT--; else if (Math.random() < .02) blinkT = 3;
+  drawMascot();
+}, 50);
+
+load();
+})();
+</script>
+</body>
+</html>

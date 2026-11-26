@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discussion</title>
+<style>
+/* La discussion entre petits Claude : les amis en haut, les bulles au milieu, la case pour écrire en bas */
+:root {
+  --bg: #f3f2f0; --card: #ffffff; --soft: #f0eeeb; --line: #e6e3df; --ink: #1d1c1a; --muted: #77726c;
+  --accent: #d97757; --accent-ink: #fff; --them: #ffffff; --good: #2f9467;
+  --shadow: 0 1px 2px rgba(30, 20, 10, .05), 0 8px 24px rgba(30, 20, 10, .06);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #141312; --card: #1e1d1b; --soft: #282624; --line: #33302d; --ink: #f1eeea; --muted: #a39d96;
+          --accent: #e3876a; --them: #262422; --good: #4fbf8a; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25); color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font); display: flex; flex-direction: column; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.top { padding: 12px 14px 8px; display: flex; gap: 8px; overflow-x: auto; flex: none; }
+.pill { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px 6px 6px; white-space: nowrap; }
+.pill[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pill canvas { width: 26px; height: 26px; image-rendering: pixelated; border-radius: 50%; background: var(--soft); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.dot.on { background: var(--good); }
+.head { display: flex; align-items: center; gap: 10px; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); flex: none; }
+.head .state { display: block; }
+.head .txt { flex: 1; min-width: 0; }
+.head .name { font-weight: 650; flex: 1; }
+.head .state { color: var(--muted); font-size: 13px; }
+.ghost { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 12px; font-size: 13.5px; }
+.ghost:hover { border-color: var(--accent); }
+.ghost:disabled { opacity: .5; cursor: default; }
+#msgs { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.b { max-width: 78%; padding: 8px 12px; border-radius: 16px; box-shadow: var(--shadow); white-space: pre-wrap; word-wrap: break-word; }
+.b.them { align-self: flex-start; background: var(--them); border-bottom-left-radius: 4px; }
+.b.me { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 4px; }
+.t { font-size: 11.5px; color: var(--muted); align-self: center; margin: 8px 0 2px; }
+.empty { margin: auto; text-align: center; color: var(--muted); padding: 30px; }
+.tools { display: flex; gap: 6px; padding: 8px 12px 0; flex: none; align-items: center; }
+.tools button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; width: 38px; height: 34px; font-size: 18px; line-height: 1; }
+.tools button:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.tools button:disabled { opacity: .35; cursor: default; }
+.tools .sp { flex: 1; }
+.tools .game { width: auto; padding: 0 12px; font-size: 13.5px; }
+.pfc { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px 0; flex: none; font-size: 13.5px; color: var(--muted); }
+.pfc button { border: 1px solid var(--accent); background: var(--card); border-radius: 12px; font-size: 22px; padding: 4px 12px; }
+form { display: flex; gap: 8px; padding: 10px 12px 14px; border-top: 1px solid var(--line); background: var(--bg); flex: none; }
+form input { flex: 1; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 10px 16px; outline: none; }
+form input:focus { border-color: var(--accent); }
+form button { border: 0; background: var(--accent); color: #fff; border-radius: 999px; padding: 0 18px; font-weight: 650; }
+form button:disabled { opacity: .5; }
+</style>
+</head>
+<body>
+<div class="top" id="friends"></div>
+<div class="head">
+  <div class="txt"><div class="name" id="who">…</div><span class="state" id="state"></span></div>
+  <button class="ghost" id="visit" title="Ton petit Claude va le voir">Visite</button>
+</div>
+<div id="msgs"></div>
+<div class="tools" id="tools">
+  <button data-e="coucou" title="Coucou">👋</button><button data-e="coeur" title="Un cœur">❤️</button>
+  <button data-e="rire" title="Fou rire">😂</button><button data-e="danse" title="Petite danse">💃</button>
+  <span class="sp"></span><button class="game" id="play" title="Pierre-feuille-ciseaux">✊✋✌️ Jouer</button>
+</div>
+<div class="pfc" id="pfc" hidden></div>
+<form id="f" autocomplete="off">
+  <input id="txt" maxlength="300" placeholder="Écris un message…">
+  <button id="send">Envoyer</button>
+</form>
+<script>
+const K = new URLSearchParams(location.search).get('k') || '';
+const api = (p, body) => fetch('/api/chat' + p, body === undefined ? { headers: { 'X-Petit-Claude': K } }
+  : { method: 'POST', headers: { 'X-Petit-Claude': K, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let data = { amis: [], messages: [] }, current = location.hash.slice(1) || null, lastCount = -1, picking = false;
+
+// Une mini-icône du petit Claude (couleur de son skin)
+const COLORS = { classique: '#d97757', nuage: '#f4f7fb', champignon: '#e0533d', lapin: '#fbf8f4', robot: '#c9ced6', orbite: '#1f2a44', dragon: '#6cbf6a',
+  sorcier: '#8e7cf0', atome: '#e8855c', fiole: '#f4f7fb', citrouille: '#e8822a', bonhomme: '#f4f7fb', sapin: '#3f9b4f', flocon: '#bfe0f5' };
+function face(c, skin) {
+  const x = c.getContext('2d'); c.width = 13; c.height = 13; x.clearRect(0, 0, 13, 13);
+  x.fillStyle = COLORS[skin] || COLORS.classique;
+  ['..XXXXXXX..', '..XXXXXXX..', '..XXXXXXX..', 'XXXXXXXXXXX', '..XXXXXXX..', '..XXXXXXX..'].forEach((r, y) => [...r].forEach((ch, i) => { if (ch === 'X') x.fillRect(i + 1, y + 2, 1, 1); }));
+  [3, 5, 7, 9].forEach(i => x.fillRect(i, 8, 1, 2));
+  x.fillStyle = skin === 'orbite' ? '#e6f7ff' : '#1a1716'; x.fillRect(4, 3, 1, 2); x.fillRect(8, 3, 1, 2);
+}
+
+function render() {
+  const amis = data.amis || [];
+  if (!current && amis.length) current = (amis.find(a => a.enLigne) || amis[0]).id;
+  const fr = document.getElementById('friends');
+  fr.innerHTML = amis.map(a => `<button class="pill" data-id="${esc(a.id)}" aria-selected="${a.id === current}"><canvas data-skin="${esc(a.skin)}"></canvas>${esc(a.nom)}<span class="dot ${a.enLigne ? 'on' : ''}"></span></button>`).join('')
+    || '<span style="color:var(--muted);padding:6px">Pas encore d\'ami ici.</span>';
+  fr.querySelectorAll('canvas').forEach(c => face(c, c.dataset.skin));
+  fr.style.display = amis.length > 1 ? 'flex' : 'none'; // un seul ami : pas besoin de choisir
+  const a = amis.find(x => x.id === current);
+  document.getElementById('who').textContent = a ? 'Le petit Claude de ' + a.nom : 'Discussion';
+  document.getElementById('state').textContent = a ? (!a.enLigne ? 'absent : il le lira en revenant' : a.occupe ? 'occupé : il le lira plus tard' : (a.direct ? 'en ligne · instantané' : 'en ligne')) + (a.score ? ' · ✊ ' + a.score : '') : '';
+  document.querySelectorAll('#tools [data-e]').forEach(b => { b.disabled = !a || !a.emotes; b.title = a && !a.emotes ? 'Son petit Claude doit être mis à jour' : b.title; });
+  document.getElementById('play').disabled = !a || !a.pfc;
+  const p = document.getElementById('pfc'), part = a && a.partie;
+  if (picking || (part && part.aToi)) {
+    p.hidden = false;
+    p.innerHTML = (part && part.aToi ? 'À toi : ' : 'Choisis : ') + ['pierre', 'feuille', 'ciseaux'].map((c, i) => `<button data-c="${c}" title="${c}">${['✊', '✋', '✌️'][i]}</button>`).join('');
+  } else if (part && part.attente) { p.hidden = false; p.textContent = 'En attente de son choix…'; }
+  else p.hidden = true;
+  document.getElementById('visit').disabled = !a || !a.enLigne || !data.peutPartir;
+  document.getElementById('send').disabled = !a;
+  const list = (data.messages || []).filter(m => m.ami === current);
+  const box = document.getElementById('msgs');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  let html = '', lastDay = '';
+  for (const m of list) {
+    const d = new Date(m.heure);
+    const day = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (day !== lastDay) { html += `<div class="t">${esc(day)}</div>`; lastDay = day; }
+    html += `<div class="b ${m.moi ? 'me' : 'them'}" title="${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}">${esc(m.texte)}</div>`;
+  }
+  box.innerHTML = html || (a ? `<div class="empty">Dis bonjour au petit Claude de ${esc(a.nom)} !</div>` : '');
+  if (atBottom || list.length !== lastCount) box.scrollTop = box.scrollHeight;
+  lastCount = list.length;
+}
+
+async function load() { try { data = await api(''); render(); } catch (e) {} }
+document.getElementById('friends').addEventListener('click', e => {
+  const b = e.target.closest('.pill'); if (!b) return;
+  current = b.dataset.id; history.replaceState(null, '', '#' + current); lastCount = -1; render();
+  document.getElementById('txt').focus();
+});
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const t = document.getElementById('txt'), text = t.value.trim();
+  if (!text || !current) return;
+  t.value = '';
+  data.messages.push({ ami: current, moi: true, texte: text, heure: new Date().toISOString() }); render();
+  try { await api('', { to: current, texte: text }); } catch (err) {}
+  load();
+});
+document.getElementById('tools').addEventListener('click', async e => {
+  const b = e.target.closest('[data-e]'); if (!b || b.disabled || !current) return;
+  await api('/emote', { to: current, texte: b.dataset.e }); load();
+});
+document.getElementById('play').addEventListener('click', () => { picking = true; render(); });
+document.getElementById('pfc').addEventListener('click', async e => {
+  const b = e.target.closest('[data-c]'); if (!b || !current) return;
+  picking = false;
+  await api('/pfc', { to: current, texte: b.dataset.c }); load();
+});
+document.getElementById('visit').addEventListener('click', async () => { if (current) { await api('/visite', { to: current }); load(); } });
+load();
+setInterval(load, 1000);
+document.getElementById('txt').focus();
+</script>
+</body>
+</html>

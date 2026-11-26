@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes fichiers</title>
+<style>
+/* Une barre d'onglets (ménage, recherche, historique, disque, réglages) et une seule colonne de cartes */
+:root {
+  --bg: #f3f2f0; --card: #ffffff; --soft: #f0eeeb; --line: #e6e3df; --ink: #1d1c1a; --muted: #77726c;
+  --accent: #d97757; --accent-soft: #fbe9e2; --good: #2f9467; --warn: #d18a1d; --bad: #d4483f;
+  --shadow: 0 1px 2px rgba(30, 20, 10, .05), 0 8px 24px rgba(30, 20, 10, .06);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141312; --card: #1e1d1b; --soft: #282624; --line: #33302d; --ink: #f1eeea; --muted: #a39d96;
+    --accent: #e3876a; --accent-soft: #3a2620; --good: #4fbf8a; --warn: #e6a640; --bad: #ef6a60;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.app { max-width: 900px; margin: 0 auto; padding: 22px 28px 40px; display: flex; flex-direction: column; gap: 18px; }
+@media (max-width: 700px) { .app { padding: 16px; } }
+.top { display: flex; align-items: center; gap: 14px; }
+.top canvas { width: 55px; height: 40px; image-rendering: pixelated; }
+.top h1 { font: 650 22px/1.1 var(--display); margin: 0; flex: 1; }
+.top a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.tabs { display: flex; gap: 4px; background: var(--card); border-radius: 999px; box-shadow: var(--shadow); padding: 4px; overflow-x: auto; }
+.tabs button { border: 0; background: none; border-radius: 999px; padding: 8px 16px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.card { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 20px 22px; }
+h2 { font: 650 18px/1.2 var(--display); margin: 0 0 4px; }
+.hint { color: var(--muted); font-size: 13.5px; margin: 0; }
+.primary { border: 0; background: var(--accent); color: #fff; font-weight: 650; border-radius: 10px; padding: 9px 18px; }
+.primary:disabled { opacity: .5; cursor: default; }
+.ghost { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 7px 14px; }
+.ghost:hover, .mini:hover { border-color: var(--accent); }
+.mini { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+.danger { background: var(--bad); }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sp { flex: 1; }
+
+/* Listes de fichiers */
+.files { display: flex; flex-direction: column; margin-top: 12px; }
+.file { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 12px; }
+.file:hover { background: var(--soft); }
+.ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; background: var(--soft); flex: none; }
+.file .txt { flex: 1; min-width: 0; }
+.file .t1 { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .t2 { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .sz { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.file input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.group { margin-top: 18px; }
+.group h3 { font: 650 14px/1.2 var(--display); margin: 0 0 4px; display: flex; gap: 8px; align-items: baseline; }
+.group h3 span { color: var(--muted); font-weight: 500; font-size: 13px; }
+.bar { position: sticky; bottom: 12px; margin-top: 16px; background: var(--ink); color: var(--card); border-radius: 14px; padding: 12px 14px 12px 18px; display: flex; align-items: center; gap: 12px; }
+.bar .sp { font-weight: 600; }
+.empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+.empty b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+
+.searchbox { display: flex; gap: 8px; background: var(--soft); border-radius: 14px; padding: 6px 6px 6px 16px; margin-top: 12px; }
+.searchbox:focus-within { box-shadow: 0 0 0 2px var(--accent); background: var(--card); }
+.searchbox input { flex: 1; border: 0; background: transparent; font-size: 18px; outline: none; min-width: 0; padding: 6px 0; }
+
+.hist { border-top: 1px solid var(--line); padding: 10px 4px; }
+.hist:first-of-type { border-top: 0; }
+.hist summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.hist summary::-webkit-details-marker { display: none; }
+.hist .when { font-weight: 600; flex: 1; }
+.hist .moves { margin: 8px 0 0 4px; font-size: 13px; color: var(--muted); display: grid; gap: 3px; }
+.hist .moves b { color: var(--ink); font-weight: 600; }
+.undone { color: var(--muted); font-size: 13px; font-weight: 600; }
+
+.gauge { height: 16px; border-radius: 999px; background: var(--soft); overflow: hidden; margin: 14px 0 8px; }
+.gauge i { display: block; height: 100%; background: var(--good); border-radius: 999px; }
+.gauge i.warn { background: var(--warn); } .gauge i.bad { background: var(--bad); }
+.big { font: 700 40px/1 var(--display); letter-spacing: -.02em; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 14px; }
+.stat { background: var(--soft); border-radius: 12px; padding: 10px 12px; }
+.stat small { display: block; color: var(--muted); font-size: 12.5px; }
+.stat b { font: 650 18px/1.3 var(--display); }
+
+.toggle { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.toggle:first-of-type { border-top: 0; }
+.toggle input { appearance: none; width: 42px; height: 24px; border-radius: 999px; background: var(--line); position: relative; flex: none; cursor: pointer; transition: .2s; margin-top: 2px; }
+.toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.toggle input:checked { background: var(--accent); }
+.toggle input:checked::after { left: 21px; }
+.toggle b { display: block; }
+.path { font-family: Consolas, monospace; font-size: 12.5px; color: var(--muted); word-break: break-all; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 30px); opacity: 0; background: var(--ink); color: var(--card); border-radius: 12px; padding: 10px 16px; transition: .25s; pointer-events: none; z-index: 10; }
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
+.spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; margin-right: 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <canvas id="mascot" width="11" height="8" aria-hidden="true"></canvas>
+    <h1>Mes fichiers</h1>
+    <a href="#" id="toExpenses">Mes dépenses →</a>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="nettoyage">Faire le ménage</button>
+    <button role="tab" data-tab="chercher">Chercher</button>
+    <button role="tab" data-tab="historique">Rangements</button>
+    <button role="tab" data-tab="disque">Disque</button>
+    <button role="tab" data-tab="reglages">Réglages</button>
+  </nav>
+
+  <section class="card" data-panel="nettoyage">
+    <div class="row">
+      <div class="sp"><h2>Faire le ménage</h2><p class="hint">Doublons, installateurs déjà utilisés, vieux fichiers oubliés dans Téléchargements et sur le Bureau. Rien n'est supprimé sans ton accord, et tout passe par la corbeille.</p></div>
+      <button class="primary" id="scan">Analyser</button>
+    </div>
+    <div id="cleanList"></div>
+  </section>
+
+  <section class="card" data-panel="chercher" hidden>
+    <h2>Où est mon fichier ?</h2>
+    <p class="hint">Tape un bout du nom, je cherche dans tout ton dossier personnel.</p>
+    <form class="searchbox" id="searchForm" autocomplete="off">
+      <input id="q" placeholder="ex. facture edf, cv, photo plage" aria-label="Nom du fichier">
+      <button class="primary">Chercher</button>
+    </form>
+    <div id="results"></div>
+  </section>
+
+  <section class="card" data-panel="historique" hidden>
+    <div class="row">
+      <div class="sp"><h2>Rangements</h2><p class="hint">Choisis n'importe quel dossier : il crée les sous-dossiers utiles (Images, PDF, Archives…) et y range tout. Ci-dessous, tout ce qu'il a déplacé ou renommé, avec un clic pour annuler.</p></div>
+      <button class="primary" id="tidyFolder">Ranger un dossier…</button>
+      <button class="ghost" id="tidyNow">Ranger maintenant</button>
+    </div>
+    <div id="history" style="margin-top:12px"></div>
+  </section>
+
+  <section class="card" data-panel="disque" hidden>
+    <h2>Espace disque</h2>
+    <div id="disk"></div>
+  </section>
+
+  <section class="card" data-panel="reglages" hidden>
+    <h2>Rangement automatique</h2>
+    <p class="hint">Toutes les minutes, le petit Claude range les fichiers en vrac par type : Images, PDF, Documents, Vidéos, Musique, Installateurs, Archives. Il attend qu'un fichier ait quelques minutes et ne touche jamais aux fichiers ouverts, aux raccourcis ni aux dossiers.</p>
+    <div style="margin-top:10px">
+      <label class="toggle"><input type="checkbox" data-pref="downloads"><span><b>Ranger les Téléchargements</b><span class="hint">Dans des sous-dossiers de Téléchargements.</span><br><span class="path" id="pDownloads"></span></span></label>
+      <label class="toggle"><input type="checkbox" data-pref="desktop"><span><b>Ranger le Bureau</b><span class="hint">Dans un seul dossier « Bureau rangé » sur ton Bureau.</span><br><span class="path" id="pDesktop"></span></span></label>
+      <label class="toggle"><input type="checkbox" data-pref="rename"><span><b>Renommer les captures et « Sans titre »</b><span class="hint">« Sans titre (3).png » devient « Image 2026-10-26 14h32.png ».</span></span></label>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+const K = new URLSearchParams(location.search).get('k') || '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const size = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' Go' : b >= 1e6 ? Math.round(b / 1e6) + ' Mo' : Math.max(1, Math.round(b / 1e3)) + ' Ko';
+const day = s => s ? new Date(s + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+async function api(path, body) {
+  const r = await fetch('/api/files/' + path, body === undefined
+    ? { headers: { 'X-Petit-Claude': K } }
+    : { method: 'POST', headers: { 'X-Petit-Claude': K, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+let toastT;
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 3500); }
+function icon(name, dir) {
+  if (dir) return '📁';
+  const e = (name.split('.').pop() || '').toLowerCase();
+  if (/^(jpe?g|png|gif|webp|bmp|heic|svg|tiff?|avif)$/.test(e)) return '🖼️';
+  if (e === 'pdf') return '📕';
+  if (/^(docx?|odt|txt|rtf|md|pages)$/.test(e)) return '📄';
+  if (/^(xlsx?|ods|csv|numbers)$/.test(e)) return '📊';
+  if (/^(pptx?|odp|key)$/.test(e)) return '📽️';
+  if (/^(mp4|mov|avi|mkv|webm|wmv|m4v)$/.test(e)) return '🎬';
+  if (/^(mp3|wav|flac|m4a|aac|ogg)$/.test(e)) return '🎵';
+  if (/^(exe|msi|msix|appx)$/.test(e)) return '⚙️';
+  if (/^(zip|rar|7z|tar|gz|iso)$/.test(e)) return '🗜️';
+  return '📎';
+}
+$('toExpenses').href = '/?k=' + encodeURIComponent(K);
+
+// ---------- Onglets ----------
+function show(tab) {
+  if (!document.querySelector(`[data-panel="${tab}"]`)) tab = 'nettoyage';
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== tab);
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  if (tab === 'chercher') $('q').focus();
+  if (tab === 'historique' || tab === 'disque' || tab === 'reglages') loadState();
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { history.replaceState(null, '', '#' + b.dataset.tab); show(b.dataset.tab); } });
+
+// ---------- Ménage ----------
+const KINDS = { doublon: ['Doublons', 'Le même fichier en plusieurs exemplaires. On garde le plus ancien.', true],
+                installateur: ['Installateurs', 'Programmes déjà installés : le fichier d\'installation ne sert plus.', true],
+                vieux: ['Vieux fichiers', 'Dans Téléchargements, pas touchés depuis plus de 4 mois. À vérifier avant.', false] };
+let items = [], confirmDelete = false;
+$('scan').onclick = async () => {
+  $('scan').disabled = true;
+  $('cleanList').innerHTML = '<p class="hint" style="margin-top:14px"><span class="spin"></span>Le petit Claude passe le balai…</p>';
+  try {
+    items = (await api('scan', {})).map(i => ({ ...i, on: KINDS[i.kind] ? KINDS[i.kind][2] : false }));
+    confirmDelete = false;
+    renderClean();
+  } catch { $('cleanList').innerHTML = '<div class="empty"><b>Le petit Claude ne répond pas</b>Relance-le puis rouvre cette fenêtre.</div>'; }
+  $('scan').disabled = false;
+};
+function renderClean() {
+  if (!items.length) { $('cleanList').innerHTML = '<div class="empty"><b>Rien à jeter</b>Pas de doublons ni de vieux fichiers qui traînent. Bravo !</div>'; return; }
+  const groups = Object.keys(KINDS).map(k => ({ k, list: items.filter(i => i.kind === k) })).filter(g => g.list.length);
+  const sel = items.filter(i => i.on), total = sel.reduce((s, i) => s + i.size, 0);
+  $('cleanList').innerHTML = groups.map(g => `
+    <div class="group">
+      <h3>${KINDS[g.k][0]} <span>${g.list.length} · ${size(g.list.reduce((s, i) => s + i.size, 0))}</span><span class="sp"></span><button class="mini" data-all="${g.k}">${g.list.every(i => i.on) ? 'Tout décocher' : 'Tout cocher'}</button></h3>
+      <p class="hint">${KINDS[g.k][1]}</p>
+      <div class="files">${g.list.map(i => `
+        <label class="file"><input type="checkbox" data-path="${esc(i.path)}" ${i.on ? 'checked' : ''}>
+          <span class="ico">${icon(i.name)}</span>
+          <span class="txt"><span class="t1" style="display:block">${esc(i.name)}</span><span class="t2" style="display:block">${esc(i.reason)} · ${esc(i.folder)}</span></span>
+          <span class="sz num">${size(i.size)}</span>
+          <button class="mini" type="button" data-reveal="${esc(i.path)}">Voir</button>
+        </label>`).join('')}</div>
+    </div>`).join('') + `
+    <div class="bar"><span class="sp">${sel.length} fichier${sel.length > 1 ? 's' : ''} sélectionné${sel.length > 1 ? 's' : ''} · ${size(total)}</span>
+      <button class="primary ${confirmDelete ? 'danger' : ''}" id="recycle" ${sel.length ? '' : 'disabled'}>${confirmDelete ? 'Sûr ? Clique pour confirmer' : 'Mettre à la corbeille'}</button></div>`;
+}
+$('cleanList').addEventListener('change', e => {
+  const p = e.target.dataset.path; if (!p) return;
+  const it = items.find(i => i.path === p); if (it) it.on = e.target.checked;
+  confirmDelete = false; renderClean();
+});
+$('cleanList').addEventListener('click', async e => {
+  const rv = e.target.closest('[data-reveal]');
+  if (rv) { e.preventDefault(); api('reveal', { path: rv.dataset.reveal }); return; }
+  const all = e.target.closest('[data-all]');
+  if (all) { const list = items.filter(i => i.kind === all.dataset.all), v = !list.every(i => i.on); list.forEach(i => i.on = v); confirmDelete = false; renderClean(); return; }
+  if (e.target.id === 'recycle') {
+    if (!confirmDelete) { confirmDelete = true; renderClean(); return; }
+    const paths = items.filter(i => i.on).map(i => i.path);
+    e.target.disabled = true;
+    try {
+      const r = await api('recycle', { paths });
+      items = items.filter(i => !i.on);
+      confirmDelete = false; renderClean();
+      toast(`${r.count} fichier${r.count > 1 ? 's' : ''} mis à la corbeille · ${size(r.freed)} libérés`);
+    } catch { toast('Le petit Claude ne répond pas, rien n\'a été supprimé.'); e.target.disabled = false; }
+  }
+});
+
+// ---------- Recherche ----------
+let searchT, lastQ = '';
+async function search(q) {
+  q = q.trim(); lastQ = q;
+  if (q.length < 2) { $('results').innerHTML = ''; return; }
+  $('results').innerHTML = '<p class="hint" style="margin-top:14px"><span class="spin"></span>Je cherche…</p>';
+  try {
+    const res = await api('search?q=' + encodeURIComponent(q));
+    if (q !== lastQ) return;
+    $('results').innerHTML = res.length ? '<div class="files">' + res.map(f => `
+      <div class="file">
+        <span class="ico">${icon(f.name, f.dir)}</span>
+        <span class="txt"><span class="t1" style="display:block">${esc(f.name)}</span><span class="t2" style="display:block">${esc(f.folder)} · ${day(f.date)}</span></span>
+        ${f.dir ? '' : `<span class="sz num">${size(f.size)}</span>`}
+        <button class="mini" data-open="${esc(f.path)}">Ouvrir</button>
+        <button class="mini" data-reveal="${esc(f.path)}">Dans le dossier</button>
+      </div>`).join('') + '</div>'
+      : `<div class="empty"><b>Introuvable</b>Rien qui s'appelle « ${esc(q)} ». Essaie un autre mot du nom.</div>`;
+  } catch { $('results').innerHTML = '<div class="empty"><b>Le petit Claude ne répond pas</b>Relance-le puis rouvre cette fenêtre.</div>'; }
+}
+$('q').addEventListener('input', e => { clearTimeout(searchT); searchT = setTimeout(() => search(e.target.value), 350); });
+$('searchForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(searchT); search($('q').value); });
+$('results').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'), r = e.target.closest('[data-reveal]');
+  if (o) api('open', { path: o.dataset.open });
+  if (r) api('reveal', { path: r.dataset.reveal });
+});
+
+// ---------- État : historique, disque, réglages ----------
+const shortName = p => p.split('\\').pop();
+const where = p => { const parts = p.split('\\'); return parts.slice(-2, -1)[0] || ''; };
+async function loadState() {
+  let s;
+  try { s = await api('state'); } catch { return; }
+  // Historique
+  $('history').innerHTML = s.history.length ? s.history.map(h => `
+    <details class="hist">
+      <summary><span class="when">${esc(h.time.replace(' ', ' à '))}</span><span class="hint">${h.count} fichier${h.count > 1 ? 's' : ''}</span>
+        ${h.undone ? '<span class="undone">Annulé</span>' : `<button class="mini" data-undo="${esc(h.batch)}">Annuler</button>`}</summary>
+      <div class="moves">${h.items.map(m => `<div>${m.undone ? '<s>' : ''}<b>${esc(shortName(m.from))}</b> → ${esc(where(m.to))}${shortName(m.to) !== shortName(m.from) ? ' · renommé en <b>' + esc(shortName(m.to)) + '</b>' : ''}${m.undone ? '</s>' : ''}</div>`).join('')}</div>
+    </details>`).join('')
+    : '<div class="empty"><b>Aucun rangement pour l\'instant</b>Quand le petit Claude range quelque chose, ça apparaît ici.</div>';
+  // Disque
+  const d = s.disk, used = d.total - d.free, pct = used / d.total * 100;
+  $('disk').innerHTML = `
+    <div class="big num">${size(d.free)} <span class="hint" style="font-size:16px">libres sur ${size(d.total)} (${esc(d.drive)})</span></div>
+    <div class="gauge"><i class="${pct > 92 ? 'bad' : pct > 85 ? 'warn' : ''}" style="width:${pct}%"></i></div>
+    <p class="hint">${pct > 92 ? 'Ton disque est presque plein : fais le ménage ou vide la corbeille.' : pct > 85 ? 'Ça commence à se remplir.' : 'Tout va bien, il reste de la place.'}</p>
+    <div class="stats">
+      <div class="stat"><small>Corbeille</small><b class="num">${size(d.bin)}</b> <span class="hint">${d.binItems} élément${d.binItems > 1 ? 's' : ''}</span></div>
+      <div class="stat"><small>Fichiers en vrac</small><b class="num">${s.loose}</b> <span class="hint">Bureau + Téléchargements</span></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="ghost" id="emptyBin" ${d.binItems ? '' : 'disabled'}>Vider la corbeille</button>
+      <button class="ghost" data-go="nettoyage">Faire le ménage</button>
+    </div>
+    <p class="hint" style="margin-top:8px">Windows te demandera confirmation avant de vider la corbeille.</p>`;
+  // Réglages
+  document.querySelectorAll('[data-pref]').forEach(i => i.checked = !!s.prefs[i.dataset.pref]);
+  $('pDownloads').textContent = s.downloads;
+  $('pDesktop').textContent = s.desktop + '\\Bureau rangé';
+}
+$('history').addEventListener('click', async e => {
+  const b = e.target.closest('[data-undo]'); if (!b) return;
+  e.preventDefault();
+  const r = await api('undo', { batch: b.dataset.undo });
+  toast(`${r.count} fichier${r.count > 1 ? 's' : ''} remis à leur place`);
+  loadState();
+});
+$('tidyFolder').onclick = async () => { await api('tidyfolder', {}); toast('Choisis le dossier dans la fenêtre qui s\'ouvre'); setTimeout(loadState, 15000); };
+$('tidyNow').onclick = async () => { await api('tidy', {}); toast('Le petit Claude part ranger…'); setTimeout(loadState, 6000); };
+$('disk').addEventListener('click', async e => {
+  if (e.target.id === 'emptyBin') { await api('emptybin', {}); loadState(); }
+  const go = e.target.closest('[data-go]'); if (go) { history.replaceState(null, '', '#' + go.dataset.go); show(go.dataset.go); }
+});
+document.querySelectorAll('[data-pref]').forEach(i => i.addEventListener('change', async () => {
+  await api('prefs', { [i.dataset.pref]: i.checked });
+  toast(i.checked ? 'Activé' : 'Désactivé');
+}));
+
+// Le petit Claude de l'en-tête
+const mx = $('mascot').getContext('2d');
+const BODY = ['..XXXXXXX..', '..XEXXXEX..', '..XEXXXEX..', 'XXXXXXXXXXX', '..XXXXXXX..', '..XXXXXXX..'];
+BODY.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '.') return; mx.fillStyle = ch === 'E' ? '#1a1716' : '#d97757'; mx.fillRect(c, r, 1, 1); }));
+mx.fillStyle = '#d97757'; [2, 4, 6, 8].forEach(c => mx.fillRect(c, 6, 1, 2));
+
+show((location.hash || '#nettoyage').slice(1));
+loadState();
+})();
+</script>
+</body>
+</html>

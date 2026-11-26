@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Son journal</title>
+<style>
+/* Son carnet : journal intime, souvenirs, ce que tu lui as confié, et son profil */
+:root {
+  --bg: #f3f2f0; --card: #ffffff; --soft: #f0eeeb; --line: #e6e3df; --ink: #1d1c1a; --muted: #77726c;
+  --accent: #d97757; --accent-soft: #fbe9e2; --good: #2f9467; --bad: #d4483f; --paper: #fffaf2;
+  --shadow: 0 1px 2px rgba(30, 20, 10, .05), 0 8px 24px rgba(30, 20, 10, .06);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --hand: "Segoe Print", "Comic Sans MS", "Segoe UI", cursive;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141312; --card: #1e1d1b; --soft: #282624; --line: #33302d; --ink: #f1eeea; --muted: #a39d96;
+    --accent: #e3876a; --accent-soft: #3a2620; --good: #4fbf8a; --bad: #ef6a60; --paper: #23211e;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { max-width: 860px; margin: 0 auto; padding: 22px 28px 40px; display: flex; flex-direction: column; gap: 18px; }
+@media (max-width: 700px) { .app { padding: 16px; } }
+.top { display: flex; align-items: center; gap: 14px; }
+.top canvas { width: 55px; height: 40px; image-rendering: pixelated; }
+.top h1 { font: 650 22px/1.1 var(--display); margin: 0; flex: 1; }
+.top .lvl { color: var(--muted); font-size: 13.5px; }
+.tabs { display: flex; gap: 4px; background: var(--card); border-radius: 999px; box-shadow: var(--shadow); padding: 4px; overflow-x: auto; }
+.tabs button { border: 0; background: none; border-radius: 999px; padding: 8px 16px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.card { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 20px 22px; }
+h2 { font: 650 18px/1.2 var(--display); margin: 0 0 4px; }
+.hint { color: var(--muted); font-size: 13.5px; margin: 0; }
+.empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+
+/* Journal : des pages de carnet */
+.page { background: var(--paper); border-radius: 16px; box-shadow: var(--shadow); padding: 18px 22px 20px; position: relative; }
+.page + .page { margin-top: 14px; }
+.page .date { font: 650 14px/1.2 var(--display); color: var(--accent); text-transform: capitalize; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
+.page .date .tag { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 2px 9px; font-size: 12px; text-transform: none; }
+.page .txt { font: 15.5px/1.65 var(--hand); white-space: pre-wrap; }
+
+/* Souvenirs */
+.mems { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.mem { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.mem .ic { font-size: 28px; line-height: 1; }
+.mem .t { font-weight: 650; }
+.mem .d { color: var(--muted); font-size: 12.5px; }
+.mem .x { font-size: 14px; }
+
+/* Ce que tu lui confies */
+.say { display: flex; gap: 8px; margin-top: 12px; }
+.say textarea { flex: 1; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); padding: 10px 12px; resize: vertical; min-height: 46px; }
+.primary { border: 0; background: var(--accent); color: #fff; font-weight: 650; border-radius: 10px; padding: 9px 18px; align-self: flex-end; }
+.notes { margin-top: 14px; display: flex; flex-direction: column; }
+.note { display: flex; gap: 12px; align-items: flex-start; padding: 10px 6px; border-top: 1px solid var(--line); }
+.note:first-child { border-top: 0; }
+.note .w { flex: 1; }
+.note .d { color: var(--muted); font-size: 12.5px; }
+.mini { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 4px 10px; font-size: 13px; }
+.mini:hover { border-color: var(--bad); color: var(--bad); }
+
+/* Son profil */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+.stat { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+.stat:first-of-type { border-top: 0; }
+.stat span:first-child { color: var(--muted); }
+.taste { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; }
+.track { height: 10px; background: var(--soft); border-radius: 999px; position: relative; overflow: hidden; }
+.track i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+.track b { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.prog { height: 12px; background: var(--soft); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.prog i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 4px 11px; font-weight: 600; font-size: 13px; }
+.chip.off { background: var(--soft); color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <canvas id="pc" width="11" height="8" aria-hidden="true"></canvas>
+    <h1>Le carnet du petit Claude</h1>
+    <span class="lvl" id="lvl"></span>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="journal" aria-selected="true">Journal</button>
+    <button role="tab" data-tab="souvenirs" aria-selected="false">Souvenirs</button>
+    <button role="tab" data-tab="confie" aria-selected="false">Ce que tu m'as confié</button>
+    <button role="tab" data-tab="lui" aria-selected="false">Lui</button>
+  </div>
+
+  <section id="journal"></section>
+  <section id="souvenirs" hidden></section>
+  <section id="confie" hidden>
+    <div class="card">
+      <h2>Lui confier quelque chose</h2>
+      <p class="hint">Un examen, un rendez-vous, une bonne nouvelle… Il s'en souviendra et t'en reparlera un prochain jour.</p>
+      <div class="say">
+        <textarea id="noteText" maxlength="300" placeholder="Par exemple : j'ai un entretien demain à 10 h"></textarea>
+        <button class="primary" id="noteSend">Lui dire</button>
+      </div>
+      <div class="notes" id="notes"></div>
+    </div>
+  </section>
+  <section id="lui" hidden></section>
+</div>
+<script>
+const K = new URLSearchParams(location.search).get('k') || '';
+async function api(path, body) {
+  const r = await fetch('/api/life' + path, body === undefined
+    ? { headers: { 'X-Petit-Claude': K } }
+    : { method: 'POST', headers: { 'X-Petit-Claude': K, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dateFr = iso => {
+  const d = new Date(iso + 'T12:00:00');
+  return isNaN(d) ? iso : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+// Petit Claude en pixel art dans l'en-tête
+(() => {
+  const c = document.getElementById('pc').getContext('2d');
+  c.fillStyle = '#d97757';
+  ['..XXXXXXX..', '..XXXXXXX..', '..XXXXXXX..', 'XXXXXXXXXXX', '..XXXXXXX..', '..XXXXXXX..'].forEach((row, y) =>
+    [...row].forEach((ch, x) => { if (ch === 'X') c.fillRect(x, y, 1, 1); }));
+  [2, 4, 6, 8].forEach(x => c.fillRect(x, 6, 1, 2));
+  c.fillStyle = '#1a1716'; c.fillRect(3, 1, 1, 2); c.fillRect(7, 1, 1, 2);
+})();
+
+let data = null;
+async function load() {
+  try { data = await api(''); } catch (e) { document.getElementById('journal').innerHTML = '<div class="card empty">Je n\'arrive pas à lire mon carnet. Relance-moi et réessaie.</div>'; return; }
+  const info = data.info || {};
+  document.getElementById('lvl').textContent = info.niveau ? 'Vous deux : ' + info.niveau + ' · ' + (info.amitie || 0) + ' ♥' : '';
+  renderJournal(); renderMems(); renderNotes(); renderHim();
+}
+
+function renderJournal() {
+  const el = document.getElementById('journal');
+  let html = '';
+  if (data.aujourdhui) html += `<div class="page"><div class="date">Aujourd'hui <span class="tag">en cours d'écriture</span></div><div class="txt">${esc(data.aujourdhui)}</div></div>`;
+  for (const j of data.journal || []) html += `<div class="page"><div class="date">${esc(dateFr(j.date))}</div><div class="txt">${esc(j.text)}</div></div>`;
+  el.innerHTML = html || '<div class="card empty">Mon journal est encore vide. J\'écrirai ce soir !</div>';
+}
+
+function renderMems() {
+  const m = data.souvenirs || [];
+  document.getElementById('souvenirs').innerHTML = m.length
+    ? '<div class="mems">' + m.map(s => `<div class="mem"><div class="ic">${esc(s.icon)}</div><div class="t">${esc(s.title)}</div><div class="d">${esc(dateFr(s.date))}</div>${s.text ? `<div class="x">${esc(s.text)}</div>` : ''}</div>`).join('') + '</div>'
+    : '<div class="card empty">Pas encore de souvenirs… mais ça va venir !</div>';
+}
+
+function renderNotes() {
+  const n = data.notes || [];
+  document.getElementById('notes').innerHTML = n.map(x => `<div class="note"><div class="w"><div>${esc(x.text)}</div><div class="d">${esc(dateFr(x.date))}${x.asked ? ' · il t\'en a reparlé' : ' · il t\'en reparlera'}</div></div><button class="mini" data-del="${x.id}">Oublier</button></div>`).join('')
+    || '<p class="hint" style="margin-top:12px">Tu ne lui as encore rien confié.</p>';
+}
+
+function renderHim() {
+  const info = data.info || {};
+  const tours = data.tours || [];
+  const gouts = (data.gouts || []).slice().sort((a, b) => b.valeur - a.valeur);
+  const p = data.projet || {};
+  const tasteRow = g => {
+    const v = Math.max(-3, Math.min(3, g.valeur)), w = Math.abs(v) / 3 * 50;
+    const style = v >= 0 ? `left:50%;width:${w}%;background:var(--good)` : `right:50%;width:${w}%;background:var(--bad)`;
+    const word = v >= 1.5 ? 'adore' : v >= 0.5 ? 'aime bien' : v > -0.5 ? 'bof' : v > -1.5 ? 'pas trop' : 'déteste';
+    return `<div class="taste"><span>${esc(g.nom)}</span><div class="track" title="${word}"><b></b><i style="${style}"></i></div></div>`;
+  };
+  document.getElementById('lui').innerHTML = `
+    <div class="grid2">
+      <div class="card">
+        <h2>Qui il est</h2>
+        <div class="stat"><span>Ton prénom</span><span>${esc(info.nom || 'pas encore dit')}</span></div>
+        <div class="stat"><span>Son caractère</span><span>${esc(info.caractere || 'gentil')}</span></div>
+        <div class="stat"><span>Ensemble depuis</span><span>${esc(info.jours ?? 0)} jour${(info.jours ?? 0) > 1 ? 's' : ''}</span></div>
+        <div class="stat"><span>Votre amitié</span><span>${esc(info.niveau || '')} (${esc(info.amitie || 0)} ♥)</span></div>
+        <div class="stat"><span>Souvenirs</span><span>${(data.souvenirs || []).length}</span></div>
+      </div>
+      <div class="card">
+        <h2>Ce qu'il sait faire</h2>
+        <p class="hint">Il apprend en sautant, en grimpant et en se suspendant.</p>
+        <div class="chips">${tours.map(t => `<span class="chip">${esc(t)}</span>`).join('') || '<span class="chip off">rien pour l\'instant</span>'}</div>
+        ${data.prochainTour ? `<p class="hint" style="margin-top:12px">Prochain : <b>${esc(data.prochainTour)}</b> (encore ${esc(data.xpManque)} points d'entraînement)</p>` : '<p class="hint" style="margin-top:12px">Il connaît tous ses tours !</p>'}
+      </div>
+      <div class="card">
+        <h2>Ses goûts</h2>
+        <p class="hint">Ils changent un peu chaque nuit : parfois il s'y met, parfois il s'en lasse.</p>
+        <div style="margin-top:10px">${gouts.map(tasteRow).join('')}</div>
+      </div>
+      <div class="card">
+        <h2>Son projet en cours</h2>
+        <p class="hint">Il le construit à côté de sa maison, petit à petit.</p>
+        <div style="margin-top:10px;font-weight:600">${esc(p.nom || '')}</div>
+        <div class="prog"><i style="width:${p.avance || 0}%"></i></div>
+        <div class="hint">${p.avance || 0} %</div>
+        ${(data.projetsFinis || []).length ? `<p class="hint" style="margin-top:12px">Déjà fini : ${data.projetsFinis.map(x => esc(x.nom)).join(', ')}</p>` : ''}
+      </div>
+    </div>`;
+}
+
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== b.dataset.tab);
+  try { localStorage.setItem('carnet-onglet', b.dataset.tab); } catch (e) {}
+}));
+try { const t = localStorage.getItem('carnet-onglet'); if (t) document.querySelector(`.tabs button[data-tab="${t}"]`)?.click(); } catch (e) {}
+if (location.hash) document.querySelector(`.tabs button[data-tab="${location.hash.slice(1)}"]`)?.click();
+
+document.getElementById('noteSend').addEventListener('click', async () => {
+  const ta = document.getElementById('noteText');
+  const text = ta.value.trim();
+  if (!text) return;
+  try { await api('/note', { text }); ta.value = ''; await load(); } catch (e) { alert('Je n\'ai pas pu le noter.'); }
+});
+document.getElementById('notes').addEventListener('click', async e => {
+  const id = e.target.dataset?.del;
+  if (!id) return;
+  try { await api('/oublier', { id: +id }); await load(); } catch (err) {}
+});
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
